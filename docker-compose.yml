@@ -1,0 +1,16 @@
+services:
+  gateway:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      UPSTREAM__BASE_URL: http://httpbin:80
+    # No `condition: service_healthy`: while httpbin is starting the gateway answers 503,
+    # which is the behaviour under test anyway.
+    depends_on:
+      - httpbin
+
+  httpbin:
+    image: kennethreitz/httpbin:latest
+    # The image is published for amd64 only; Apple Silicon runs it under emulation.
+    platform: linux/amd64
