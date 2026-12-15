@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Ruff needs no project dependencies: install only ruff, at the version pinned in
+      # poetry.lock, so CI and local runs lint with the same rules.
+      - name: Lint
+        run: |
+          RUFF_VERSION="$(awk '/^name = "ruff"$/{getline; gsub(/version = |"/, ""); print; exit}' poetry.lock)"
+          echo "Installing ruff==${RUFF_VERSION} (from poetry.lock)"
+          pip install "ruff==${RUFF_VERSION}"
+          ruff check .
+          ruff format --check .
+
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          pip install "poetry==2.3.4"
+          poetry install --with dev
+
+      - name: Run tests
+        run: poetry run pytest --cov=httpbin_gateway --cov-branch --cov-report=term-missing
+        env:
+          PYTHONUNBUFFERED: "1"
+
+  docker:
+    name: Docker build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build images
+        run: docker compose build
